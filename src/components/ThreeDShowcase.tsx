@@ -8,9 +8,10 @@ interface ThreeDShowcaseProps {
 }
 
 /**
- * Scroll-driven & cursor-reactive 3D geometric orbital sculpture built with Three.js.
- * Follows software-WebGL safety (on-demand requestRender + afterDraw) so it stays
- * smooth on hardware GPUs and never blocks headless Chromium or low-power devices.
+ * Continuous idle-rotating + scroll-boosted + cursor-reactive 3D geometric orbital sculpture.
+ * Uses a smooth continuous rAF loop on hardware GPUs so the sculpture is always alive,
+ * while retaining the safe software-WebGL (on-demand requestRender + afterDraw) path so
+ * headless Chromium and CPU WebGL never stall.
  */
 export function ThreeDShowcase({ theme, className = '' }: ThreeDShowcaseProps) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -72,10 +73,13 @@ export function ThreeDShowcase({ theme, className = '' }: ThreeDShowcaseProps) {
       return;
     }
 
+    const getPixelRatio = () =>
+      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, window.innerWidth < 768 ? 1.5 : 2);
+
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(getPixelRatio());
     renderer.setClearColor(0x000000, 0);
 
     const width = Math.max(container.clientWidth, 320);
@@ -169,7 +173,6 @@ export function ThreeDShowcase({ theme, className = '' }: ThreeDShowcaseProps) {
       { color: 0x30b7f5, pos: [0.25, -1.78, 0.85] as const },
     ];
     const nodeMats: THREE.MeshStandardMaterial[] = [];
-    const nodeMeshes: THREE.Mesh[] = [];
     for (const spec of nodeSpecs) {
       const m = new THREE.MeshStandardMaterial({
         color: spec.color,
@@ -182,7 +185,6 @@ export function ThreeDShowcase({ theme, className = '' }: ThreeDShowcaseProps) {
       const mesh = new THREE.Mesh(nodeGeo, m);
       mesh.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
       rootGroup.add(mesh);
-      nodeMeshes.push(mesh);
     }
 
     materialsRef.current = { coreMat, wireMat, ringMat, outerRingMat };
@@ -191,19 +193,26 @@ export function ThreeDShowcase({ theme, className = '' }: ThreeDShowcaseProps) {
       renderer.compile(scene, camera);
     }
 
-    // Target kinematics driven by scroll progress + pointer position
-    let targetRotY = 0.55;
-    let targetRotX = 0.28;
-    let currentRotY = 0.55;
-    let currentRotX = 0.28;
+    // Continuous idle rotation + scroll-progress + scroll-velocity boost + cursor parallax
+    let idleSpin = 0;
     let scrollAngle = 0;
+    let lastScrollY = window.scrollY;
+    let scrollVelocity = 0;
     let pointerX = 0;
     let pointerY = 0;
+    let currentRotY = 0.55;
+    let currentRotX = 0.28;
+    let currentTiltZ = 0;
+    let currentWireScale = 1;
+    let currentRimIntensity = 6.5;
+    let lastTime = performance.now();
 
     let frameId = 0;
     let renderBusy = false;
     let renderDirty = false;
     let disposed = false;
+
+    const useContinuousLoop = !prefersReducedMotion && !isSoftwareGl;
 
     const afterDraw = (cb: () => void) => {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -226,35 +235,85 @@ export function ThreeDShowcase({ theme, className = '' }: ThreeDShowcaseProps) {
       }
     };
 
-    const renderFrame = () => {
-      if (disposed) return;
-      renderDirty = false;
+    const applyPose = (dt: number) => {
+      if (useContinuousLoop) {
+        // Gentle constant idle rotation accelerated by scroll velocity
+        idleSpin += dt * (0.28 + Math.min(Math.abs(scrollVelocity) * 0.012, 2.2));
+        scrollVelocity *= Math.exp(-5.5 * dt);
+      }
+
+      const scrollPulse = Math.sin(scrollAngle * Math.PI);
+      const targetRotY = 0.55 + idleSpin + scrollAngle * Math.PI * 1.9 + pointerX * 0.52;
+      const targetRotX = 0.28 + scrollAngle * 0.72 + pointerY * 0.34;
+      const targetTiltZ = THREE.MathUtils.clamp(scrollVelocity * 0.0028, -0.35, 0.35);
+      // Outward radial expansion of the wireframe cage (1.0 -> 1.16) driven by scroll
+      const targetWireScale = 1 + scrollPulse * 0.16;
+      // Dynamic #EE7104 rim-light intensity pulse driven by scroll progress & velocity
+      const targetRimIntensity =
+        5.8 + scrollPulse * 4.6 + Math.min(Math.abs(scrollVelocity) * 0.035, 2.2);
 
       if (prefersReducedMotion || isSoftwareGl) {
         currentRotY = targetRotY;
         currentRotX = targetRotX;
+        currentTiltZ = targetTiltZ;
+        currentWireScale = targetWireScale;
+        currentRimIntensity = targetRimIntensity;
       } else {
-        currentRotY += (targetRotY - currentRotY) * 0.14;
-        currentRotX += (targetRotX - currentRotX) * 0.14;
+        const k = 1 - Math.exp(-7.5 * dt);
+        currentRotY += (targetRotY - currentRotY) * k;
+        currentRotX += (targetRotX - currentRotX) * k;
+        currentTiltZ += (targetTiltZ - currentTiltZ) * k;
+        currentWireScale += (targetWireScale - currentWireScale) * k;
+        currentRimIntensity += (targetRimIntensity - currentRimIntensity) * k;
       }
 
-      rootGroup.rotation.y = currentRotY;
-      rootGroup.rotation.x = currentRotX;
+      rootGroup.rotation.set(currentRotX, currentRotY, currentTiltZ);
       ringMesh.rotation.z = currentRotY * 0.65;
       outerRingMesh.rotation.z = -currentRotY * 0.45;
-      wireMesh.rotation.y = -currentRotY * 0.3;
+      wireMesh.rotation.y = -currentRotY * 0.32;
+      wireMesh.scale.setScalar(currentWireScale);
+      orangeRim.intensity = currentRimIntensity;
+      ringMat.emissiveIntensity = 0.2 + scrollPulse * 0.32;
+    };
 
+    let isInView = true;
+
+    // Continuous GPU loop
+    const tickContinuous = (now: number) => {
+      if (disposed || !isInView) {
+        frameId = 0;
+        return;
+      }
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      applyPose(dt);
       renderer.render(scene, camera);
+      frameId = window.requestAnimationFrame(tickContinuous);
+    };
 
-      const settling =
-        !prefersReducedMotion &&
-        !isSoftwareGl &&
-        (Math.abs(targetRotY - currentRotY) > 0.002 ||
-          Math.abs(targetRotX - currentRotX) > 0.002);
+    const startContinuous = () => {
+      if (disposed || !useContinuousLoop || !isInView || frameId !== 0) return;
+      lastTime = performance.now();
+      frameId = window.requestAnimationFrame(tickContinuous);
+    };
+
+    const stopContinuous = () => {
+      if (frameId !== 0) {
+        window.cancelAnimationFrame(frameId);
+        frameId = 0;
+      }
+    };
+
+    // On-demand Software-WebGL / reduced-motion path
+    const renderOnDemand = () => {
+      if (disposed) return;
+      renderDirty = false;
+      applyPose(0.016);
+      renderer.render(scene, camera);
 
       const done = () => {
         renderBusy = false;
-        if (renderDirty || settling) {
+        if (renderDirty) {
           requestRender();
         }
       };
@@ -267,29 +326,30 @@ export function ThreeDShowcase({ theme, className = '' }: ThreeDShowcaseProps) {
     };
 
     const requestRender = () => {
-      if (disposed) return;
+      if (disposed || useContinuousLoop) return;
       if (renderBusy) {
         renderDirty = true;
         return;
       }
       renderBusy = true;
-      frameId = window.requestAnimationFrame(renderFrame);
+      frameId = window.requestAnimationFrame(renderOnDemand);
     };
 
     requestRenderRef.current = requestRender;
 
-    const updateTargets = () => {
-      targetRotY = 0.55 + scrollAngle * Math.PI * 1.85 + pointerX * 0.45;
-      targetRotX = 0.28 + scrollAngle * 0.65 + pointerY * 0.3;
-      requestRender();
-    };
-
     const handleScroll = () => {
+      const currentY = window.scrollY;
+      const deltaY = currentY - lastScrollY;
+      lastScrollY = currentY;
+      scrollVelocity = THREE.MathUtils.clamp(scrollVelocity + deltaY * 0.6, -140, 140);
+
       const rect = container.getBoundingClientRect();
       const vh = window.innerHeight || 900;
-      const progress = Math.min(Math.max((vh - rect.top) / (vh + rect.height), 0), 1);
-      scrollAngle = progress;
-      updateTargets();
+      scrollAngle = Math.min(Math.max((vh - rect.top) / (vh + rect.height), 0), 1);
+
+      if (!useContinuousLoop) {
+        requestRender();
+      }
     };
 
     const handlePointerMove = (e: PointerEvent) => {
@@ -298,7 +358,9 @@ export function ThreeDShowcase({ theme, className = '' }: ThreeDShowcaseProps) {
       if (rect.width === 0 || rect.height === 0) return;
       pointerX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
       pointerY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-      updateTargets();
+      if (!useContinuousLoop) {
+        requestRender();
+      }
     };
 
     const handleResize = () => {
@@ -307,20 +369,50 @@ export function ThreeDShowcase({ theme, className = '' }: ThreeDShowcaseProps) {
       const h = Math.max(container.clientHeight, 280);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(getPixelRatio());
       renderer.setSize(w, h);
-      requestRender();
+      if (!useContinuousLoop) {
+        requestRender();
+      }
     };
+
+    let io: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (entries) => {
+          const visible = entries[0]?.isIntersecting ?? true;
+          isInView = visible;
+          if (useContinuousLoop) {
+            if (visible) {
+              startContinuous();
+            } else {
+              stopContinuous();
+            }
+          } else if (visible) {
+            requestRender();
+          }
+        },
+        { rootMargin: '120px 0px' }
+      );
+      io.observe(container);
+    }
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     container.addEventListener('pointermove', handlePointerMove, { passive: true });
     window.addEventListener('resize', handleResize);
 
-    // Initial render
+    // Initialize scroll angle and kick off rendering
     handleScroll();
+    if (useContinuousLoop) {
+      startContinuous();
+    } else {
+      requestRender();
+    }
 
     return () => {
       disposed = true;
       requestRenderRef.current = null;
+      io?.disconnect();
       window.cancelAnimationFrame(frameId);
       window.clearTimeout(frameId);
       window.removeEventListener('scroll', handleScroll);
@@ -349,11 +441,11 @@ export function ThreeDShowcase({ theme, className = '' }: ThreeDShowcaseProps) {
   return (
     <div
       data-testid="three-orbital-sculpture"
+      data-cursor="expand"
       className={`relative w-full h-full min-h-[340px] select-none ${className}`}
       aria-label="Interactive 3D orbital geometric sculpture responding to scroll and cursor"
     >
       <div ref={mountRef} className="w-full h-full" />
-      {/* Subtle architectural corner registration marks */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute top-3 left-3 font-mono-tech text-xs text-[#EE7104]"

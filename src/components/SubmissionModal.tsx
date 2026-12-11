@@ -5,30 +5,43 @@ import { SubmissionSummary } from '../utils/studioLogic';
 interface SubmissionModalProps {
   submission: SubmissionSummary | null;
   onClose: () => void;
+  onLockScroll?: (locked: boolean) => void;
 }
 
-export function SubmissionModal({ submission, onClose }: SubmissionModalProps) {
+export function SubmissionModal({ submission, onClose, onLockScroll }: SubmissionModalProps) {
   useEffect(() => {
     if (!submission) return;
+    if (onLockScroll) {
+      onLockScroll(true);
+    } else {
+      document.body.style.overflow = 'hidden';
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [submission, onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (onLockScroll) {
+        onLockScroll(false);
+      } else {
+        document.body.style.overflow = '';
+      }
+    };
+  }, [submission, onClose, onLockScroll]);
 
   if (!submission) return null;
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="submission-modal-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] p-6 sm:p-8 text-[#0A0A0A] dark:text-white"
+        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] p-5 sm:p-8 text-[#0A0A0A] dark:text-white"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">

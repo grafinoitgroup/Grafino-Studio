@@ -16,7 +16,7 @@ export function TeamQuoteCarousel() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#E5E7EB] dark:border-[#262626] pb-6">
         <div>
           <p className="font-mono-tech text-[11px] text-[#D46200] dark:text-[#EE7104]">
-            [ LEADERSHIP PERSPECTIVES ]
+            LEADERSHIP PERSPECTIVES
           </p>
           <p className="mt-1 text-xs text-[#52525B] dark:text-[#9CA3AF]">
             Verified voices guiding Grafino Studio from Haroonabad to global clients

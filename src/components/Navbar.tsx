@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Menu, Moon, Sun, X, ArrowUpRight } from 'lucide-react';
+import { ChevronDown, Menu, X, ArrowUpRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { NAV_ITEMS, RoutePath, STUDIO_INFO } from '../data/studioData';
 import { GrafinoLogo } from './GrafinoLogo';
+import { MagneticButton } from './MagneticButton';
+import { ScrambleText } from './ScrambleText';
 
 interface NavbarProps {
   currentPath: RoutePath;
   onNavigate: (path: RoutePath) => void;
-  theme: 'dark' | 'light';
-  onToggleTheme: () => void;
+  onLockScroll?: (locked: boolean) => void;
 }
 
-export function Navbar({ currentPath, onNavigate, theme, onToggleTheme }: NavbarProps) {
+export function Navbar({ currentPath, onNavigate, onLockScroll }: NavbarProps) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -49,11 +50,20 @@ export function Navbar({ currentPath, onNavigate, theme, onToggleTheme }: Navbar
   }, []);
 
   useEffect(() => {
-    document.body.style.overflow = mobileOpen ? 'hidden' : '';
+    if (!mobileOpen) return;
+    if (onLockScroll) {
+      onLockScroll(true);
+    } else {
+      document.body.style.overflow = 'hidden';
+    }
     return () => {
-      document.body.style.overflow = '';
+      if (onLockScroll) {
+        onLockScroll(false);
+      } else {
+        document.body.style.overflow = '';
+      }
     };
-  }, [mobileOpen]);
+  }, [mobileOpen, onLockScroll]);
 
   const handleLinkClick = (path: RoutePath) => {
     setMoreOpen(false);
@@ -70,7 +80,7 @@ export function Navbar({ currentPath, onNavigate, theme, onToggleTheme }: Navbar
             : 'bg-[#FAFAFA]/90 dark:bg-[#050505]/90 border-b border-transparent'
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
+        <div className="mx-auto flex h-14 sm:h-16 max-w-[1440px] items-center justify-between gap-2.5 sm:gap-4 px-3.5 sm:px-6 lg:px-10">
           {/* Left: Logo + compact wordmark */}
           <a
             href="/"
@@ -109,7 +119,7 @@ export function Navbar({ currentPath, onNavigate, theme, onToggleTheme }: Navbar
                       : 'text-[#52525B] dark:text-[#9CA3AF] hover:text-[#0A0A0A] dark:hover:text-white'
                   }`}
                 >
-                  {item.bracketLabel}
+                  <ScrambleText text={item.bracketLabel} trigger="hover" />
                 </a>
               );
             })}
@@ -127,7 +137,7 @@ export function Navbar({ currentPath, onNavigate, theme, onToggleTheme }: Navbar
                     : 'text-[#52525B] dark:text-[#9CA3AF] hover:text-[#0A0A0A] dark:hover:text-white'
                 }`}
               >
-                <span>[MORE +]</span>
+                <ScrambleText text="MORE +" trigger="hover" />
                 <ChevronDown
                   className={`h-3 w-3 transition-transform duration-200 ${
                     moreOpen ? 'rotate-180' : ''
@@ -195,7 +205,7 @@ export function Navbar({ currentPath, onNavigate, theme, onToggleTheme }: Navbar
                       : 'text-[#52525B] dark:text-[#9CA3AF] hover:text-[#0A0A0A] dark:hover:text-white'
                   }`}
                 >
-                  {item.bracketLabel}
+                  <ScrambleText text={item.bracketLabel} trigger="hover" />
                 </a>
               );
             })}
@@ -204,39 +214,43 @@ export function Navbar({ currentPath, onNavigate, theme, onToggleTheme }: Navbar
               onClick={() => setMobileOpen(true)}
               className="font-mono-tech text-[11px] whitespace-nowrap shrink-0 text-[#52525B] dark:text-[#9CA3AF] hover:text-[#EE7104] transition-colors cursor-pointer"
             >
-              [ALL PAGES +]
+              ALL PAGES +
             </button>
           </nav>
 
-          {/* Right: Theme toggle + Primary CTA + Mobile Trigger */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] text-[#0A0A0A] dark:text-white hover:border-[#EE7104] hover:text-[#EE7104] transition-colors cursor-pointer shrink-0"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-
+          {/* Right: Primary CTA + Mobile Trigger */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <a
               href="/contact"
               onClick={(e) => {
                 e.preventDefault();
                 handleLinkClick('/contact');
               }}
-              className="hidden sm:inline-flex items-center justify-center rounded-full bg-[#EE7104] px-4 py-2 font-mono-tech text-[11px] font-semibold text-white whitespace-nowrap shrink-0 hover:bg-[#d86502] transition-colors"
+              className="sm:hidden inline-flex min-h-[36px] items-center justify-center rounded-full bg-[#EE7104] px-3 py-1.5 font-mono-tech text-[10px] font-semibold text-white whitespace-nowrap shrink-0 hover:bg-[#d86502] transition-colors"
             >
-              CONTACT US
+              CONTACT
             </a>
+
+            <div className="hidden sm:inline-flex">
+              <MagneticButton
+                href="/contact"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleLinkClick('/contact');
+                }}
+                showDualArrow
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#EE7104] px-4 py-2 font-mono-tech text-[11px] font-semibold text-white whitespace-nowrap shrink-0 hover:bg-[#d86502] hover:shadow-[0_0_20px_rgba(238,113,4,0.45)] transition-colors duration-200"
+              >
+                CONTACT US
+              </MagneticButton>
+            </div>
 
             <button
               type="button"
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileOpen}
-              className="flex xl:hidden h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] text-[#0A0A0A] dark:text-white hover:border-[#EE7104] transition-colors cursor-pointer shrink-0"
+              className="flex xl:hidden h-11 w-11 items-center justify-center rounded-full border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] text-[#0A0A0A] dark:text-white hover:border-[#EE7104] transition-colors cursor-pointer shrink-0"
             >
               {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -252,14 +266,14 @@ export function Navbar({ currentPath, onNavigate, theme, onToggleTheme }: Navbar
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22 }}
-            className="fixed inset-0 z-40 flex flex-col justify-between overflow-y-auto bg-[#FAFAFA] dark:bg-[#050505] px-6 pt-24 pb-10"
+            className="fixed inset-0 z-40 flex h-[100dvh] min-h-[100dvh] flex-col justify-between overflow-y-auto overscroll-contain bg-[#FAFAFA] dark:bg-[#050505] px-5 sm:px-6 pt-20 sm:pt-24 pb-[calc(2.5rem+env(safe-area-inset-bottom))]"
             role="dialog"
             aria-modal="true"
             aria-label="Full Site Navigation"
           >
             <div className="mx-auto w-full max-w-3xl">
-              <p className="font-mono-tech text-[11px] text-[#D46200] dark:text-[#EE7104] mb-6">
-                [ DIRECTORY / 11 STUDIO ROUTES ]
+              <p className="font-mono-tech text-[11px] text-[#D46200] dark:text-[#EE7104] mb-5 sm:mb-6">
+                DIRECTORY / 11 STUDIO ROUTES
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 border-t border-[#E5E7EB] dark:border-[#262626]">
                 {NAV_ITEMS.map((item, idx) => {
@@ -275,7 +289,7 @@ export function Navbar({ currentPath, onNavigate, theme, onToggleTheme }: Navbar
                         e.preventDefault();
                         handleLinkClick(item.path);
                       }}
-                      className={`flex items-center justify-between border-b border-[#E5E7EB] dark:border-[#262626] py-4 sm:px-4 transition-colors ${
+                      className={`flex min-h-[48px] items-center justify-between border-b border-[#E5E7EB] dark:border-[#262626] py-3.5 sm:py-4 sm:px-4 transition-colors ${
                         active
                           ? 'text-[#D46200] dark:text-[#EE7104]'
                           : 'text-[#0A0A0A] dark:text-white hover:text-[#EE7104]'
@@ -311,7 +325,7 @@ export function Navbar({ currentPath, onNavigate, theme, onToggleTheme }: Navbar
                   e.preventDefault();
                   handleLinkClick('/contact');
                 }}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#EE7104] px-6 py-2.5 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] transition-colors"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#EE7104] px-6 py-2.5 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] hover:scale-[1.03] hover:shadow-[0_0_24px_rgba(238,113,4,0.45)] transition-all duration-200"
               >
                 START A PROJECT
               </a>

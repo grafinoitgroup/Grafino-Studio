@@ -1,17 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  AGILE_STEPS,
+  CLIENT_PARTNERS,
+  CLIENT_REVIEWS,
   CORE_SERVICES,
+  GLOBAL_TRUST_BADGES,
   HELP_DESK_FAQS,
   HOME_CAPABILITIES,
   HOME_FAQS,
+  INDUSTRIES_LIST,
   JOB_TRACKS,
   LEADERSHIP_TEAM,
   NAV_ITEMS,
   PACKAGE_TIERS,
   PHILOSOPHY_STATEMENT,
   SHOWCASE_WORKS,
+  STAIRCASE_SERVICES,
   STUDIO_INFO,
+  TECH_STACK_ITEMS,
   UPCOMING_EVENTS,
   VERIFIED_METRICS,
 } from '../data/studioData';
@@ -227,4 +234,93 @@ test('service filtering, FAQ filtering, routing, and date/clock utilities', () =
 
   const clock = formatStudioClock(new Date('2026-11-20T10:00:00Z'));
   assert.equal(clock.startsWith('EST. 2026 | '), true);
+});
+
+test('new HomePage modular datasets satisfy structural and copy requirements', () => {
+  // 1. Clients Marquee 8 verified client companies & logos (4 on row 1, 4 on row 2)
+  assert.equal(CLIENT_PARTNERS.length, 8);
+  assert.equal(CLIENT_PARTNERS.filter((p) => p.row === 1).length, 4);
+  assert.equal(CLIENT_PARTNERS.filter((p) => p.row === 2).length, 4);
+  const partnerNames = CLIENT_PARTNERS.map((p) => p.name);
+  for (const required of [
+    'odii Network',
+    'Vital Group',
+    'Lionex Battery',
+    'SaveOn Mart',
+    'Galaxy Plaza',
+    'Evergreen Solar Energy',
+    'Dar-e-Arqam HND',
+    'GTA',
+  ]) {
+    assert.equal(partnerNames.includes(required), true, `Missing partner: ${required}`);
+  }
+
+  // 2. Services Staircase 4 core pillars
+  assert.equal(STAIRCASE_SERVICES.length, 4);
+
+  // 3. Global Trust Globe 8 review platform badges (Google Reviews, Trustpilot, Quora, Reddit)
+  assert.equal(GLOBAL_TRUST_BADGES.length, 8);
+  const badgePlatforms = new Set(GLOBAL_TRUST_BADGES.map((b) => b.platform));
+  assert.deepEqual(
+    ['google', 'quora', 'reddit', 'trustpilot'],
+    Array.from(badgePlatforms).sort()
+  );
+
+  // 4. Tech Stack 3 alternating rows covering all 18 requested technologies
+  assert.equal(TECH_STACK_ITEMS.length, 18);
+  assert.equal(TECH_STACK_ITEMS.filter((t) => t.row === 1).length, 6);
+  assert.equal(TECH_STACK_ITEMS.filter((t) => t.row === 2).length, 6);
+  assert.equal(TECH_STACK_ITEMS.filter((t) => t.row === 3).length, 6);
+  const techNames = TECH_STACK_ITEMS.map((t) => t.name);
+  for (const tech of [
+    'React',
+    'TypeScript',
+    'Next.js',
+    'Tailwind CSS',
+    'Three.js',
+    'Node.js',
+    'Python',
+    'Odoo',
+    'WordPress',
+    'PostgreSQL',
+    'Flutter',
+    'Figma',
+    'Adobe Illustrator',
+    'Photoshop',
+    'Premiere Pro',
+    'After Effects',
+    'Technical SEO',
+    'Grafino AI',
+  ]) {
+    assert.equal(techNames.includes(tech), true, `Missing tech stack item: ${tech}`);
+  }
+
+  // 5. Agile Framework 3 steps with ascending thresholds
+  assert.equal(AGILE_STEPS.length, 3);
+  assert.deepEqual(
+    AGILE_STEPS.map((s) => s.threshold),
+    [0.15, 0.5, 0.85]
+  );
+
+  // 6. Industries We Serve 12 sectors
+  assert.equal(INDUSTRIES_LIST.length, 12);
+
+  // 7. Client Reviews seeded with 5-star ratings
+  assert.equal(CLIENT_REVIEWS.length >= 6, true);
+  for (const rev of CLIENT_REVIEWS) {
+    assert.equal(rev.rating, 5);
+  }
+
+  // Copy hygiene across all new data
+  const newSerialized = JSON.stringify({
+    CLIENT_PARTNERS,
+    STAIRCASE_SERVICES,
+    GLOBAL_TRUST_BADGES,
+    TECH_STACK_ITEMS,
+    AGILE_STEPS,
+    INDUSTRIES_LIST,
+    CLIENT_REVIEWS,
+  });
+  assert.equal(newSerialized.includes('\u2014'), false, 'New data must not contain em-dash');
+  assert.equal(newSerialized.includes('\u2728'), false, 'New data must not contain sparkle emoji');
 });

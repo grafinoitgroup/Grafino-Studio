@@ -9,7 +9,9 @@ import {
   validateCustomPackageForm,
   validateSubscriptionForm,
 } from '../utils/studioLogic';
+import { submitStudioForm } from '../utils/apiClient';
 import { MarqueeBanner } from '../components/MarqueeBanner';
+import { Reveal } from '../components/Reveal';
 
 interface SubscriptionPackagePageProps {
   initialTier?: string;
@@ -67,7 +69,7 @@ export function SubscriptionPackagePage({
     }
   }, [initialTab]);
 
-  const handleSubscriptionSubmit = (e: FormEvent) => {
+  const handleSubscriptionSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const res = validateSubscriptionForm(subValues);
     if (!res.valid) {
@@ -75,17 +77,25 @@ export function SubscriptionPackagePage({
       return;
     }
     setSubErrors({});
+    const fields = [
+      { label: 'Your Name', value: subValues.name },
+      { label: 'Phone Number', value: subValues.phone },
+      { label: 'Your Email', value: subValues.email },
+      { label: 'Your Subscription', value: subValues.subscription },
+      { label: 'Title', value: subValues.title },
+      { label: 'Special Note', value: subValues.specialNote },
+    ];
+    const subject = `Subscription Package: ${subValues.subscription} (${subValues.title})`;
+    const serverRecord = await submitStudioForm({
+      formType: 'Subscription Package Request',
+      subject,
+      fields,
+    });
     const summary = createSubmissionSummary(
       'Subscription Package Request',
-      `Subscription Package: ${subValues.subscription} (${subValues.title})`,
-      [
-        { label: 'Your Name', value: subValues.name },
-        { label: 'Phone Number', value: subValues.phone },
-        { label: 'Your Email', value: subValues.email },
-        { label: 'Your Subscription', value: subValues.subscription },
-        { label: 'Title', value: subValues.title },
-        { label: 'Special Note', value: subValues.specialNote },
-      ]
+      subject,
+      fields,
+      serverRecord?.id
     );
     setSubLastRef(summary.id);
     onSubmitted(summary);
@@ -99,7 +109,7 @@ export function SubscriptionPackagePage({
     });
   };
 
-  const handleCustomSubmit = (e: FormEvent) => {
+  const handleCustomSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const res = validateCustomPackageForm(customValues);
     if (!res.valid) {
@@ -107,17 +117,25 @@ export function SubscriptionPackagePage({
       return;
     }
     setCustomErrors({});
+    const fields = [
+      { label: 'Your Name', value: customValues.name },
+      { label: 'Phone Number', value: customValues.phone },
+      { label: 'Your Email', value: customValues.email },
+      { label: 'Title', value: customValues.title },
+      { label: 'Products Name', value: customValues.productsName },
+      { label: 'Special Note', value: customValues.specialNote },
+    ];
+    const subject = `Custom Package Inquiry: ${customValues.title}`;
+    const serverRecord = await submitStudioForm({
+      formType: 'Custom Package Request',
+      subject,
+      fields,
+    });
     const summary = createSubmissionSummary(
       'Custom Package Request',
-      `Custom Package Inquiry: ${customValues.title}`,
-      [
-        { label: 'Your Name', value: customValues.name },
-        { label: 'Phone Number', value: customValues.phone },
-        { label: 'Your Email', value: customValues.email },
-        { label: 'Title', value: customValues.title },
-        { label: 'Products Name', value: customValues.productsName },
-        { label: 'Special Note', value: customValues.specialNote },
-      ]
+      subject,
+      fields,
+      serverRecord?.id
     );
     setCustomLastRef(summary.id);
     onSubmitted(summary);
@@ -132,21 +150,21 @@ export function SubscriptionPackagePage({
   };
 
   return (
-    <div className="pt-28 pb-20 sm:pt-36 sm:pb-28">
+    <div className="pt-24 pb-16 sm:pt-28 sm:pb-24 lg:pt-36 lg:pb-28">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
         {/* Header */}
-        <div className="max-w-3xl">
+        <Reveal className="max-w-3xl">
           <p className="font-mono-tech text-[11px] text-[#D46200] dark:text-[#EE7104] mb-4">
-            [ SUBSCRIPTION & CUSTOM PACKAGES ]
+            SUBSCRIPTION &amp; CUSTOM PACKAGES
           </p>
-          <h1 className="font-display text-4xl sm:text-6xl font-extrabold tracking-tight text-[#0A0A0A] dark:text-white leading-[0.98] text-balance">
+          <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#0A0A0A] dark:text-white leading-[0.98] text-balance">
             Configure your Grafino Studio{' '}
             <span className="font-editorial font-normal text-[#EE7104]">package.</span>
           </h1>
           <p className="mt-5 text-base sm:text-lg leading-relaxed text-[#52525B] dark:text-[#9CA3AF]">
             Submit either our Subscription Package form (Starter, Growth, or Premium) or specify a tailored multi-service Custom Package below.
           </p>
-        </div>
+        </Reveal>
 
         {/* Form Switcher Tabs */}
         <div className="mt-10 flex flex-wrap items-center gap-2.5" role="tablist" aria-label="Package Request Type">
@@ -161,7 +179,7 @@ export function SubscriptionPackagePage({
                 : 'border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] text-[#0A0A0A] dark:text-white hover:border-[#EE7104]'
             }`}
           >
-            [ 01 ] SUBSCRIPTION PACKAGE FORM
+            01 · SUBSCRIPTION PACKAGE FORM
           </button>
           <button
             type="button"
@@ -174,7 +192,7 @@ export function SubscriptionPackagePage({
                 : 'border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] text-[#0A0A0A] dark:text-white hover:border-[#EE7104]'
             }`}
           >
-            [ 02 ] CUSTOM PACKAGE FORM
+            02 · CUSTOM PACKAGE FORM
           </button>
         </div>
 
@@ -190,10 +208,10 @@ export function SubscriptionPackagePage({
 
           <div className="grid grid-cols-1 lg:grid-cols-12">
             {/* Left Info Rail */}
-            <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#E5E7EB] dark:border-[#262626] p-6 sm:p-9 tint-orange-top flex flex-col justify-between">
+            <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#E5E7EB] dark:border-[#262626] p-5 sm:p-8 lg:p-9 tint-orange-top flex flex-col justify-between">
               <div>
                 <p className="font-mono-tech text-[10px] text-[#D46200] dark:text-[#EE7104]">
-                  [ HOW IT WORKS ]
+                  HOW IT WORKS
                 </p>
                 <h2 className="mt-3 font-display text-2xl font-bold text-[#0A0A0A] dark:text-white">
                   {activeTab === 'subscription'
@@ -223,7 +241,7 @@ export function SubscriptionPackagePage({
             </div>
 
             {/* Right Active Form */}
-            <div className="lg:col-span-8 p-6 sm:p-10">
+            <div className="lg:col-span-8 p-5 sm:p-8 lg:p-10">
               {activeTab === 'subscription' ? (
                 <form onSubmit={handleSubscriptionSubmit} noValidate className="space-y-5">
                   {subLastRef && (
@@ -251,7 +269,7 @@ export function SubscriptionPackagePage({
                         value={subValues.name}
                         onChange={(e) => setSubValues({ ...subValues, name: e.target.value })}
                         placeholder="Enter your full name"
-                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                       />
                       {subErrors.name && <p className="mt-1.5 text-xs text-red-500">{subErrors.name}</p>}
                     </div>
@@ -270,7 +288,7 @@ export function SubscriptionPackagePage({
                         value={subValues.phone}
                         onChange={(e) => setSubValues({ ...subValues, phone: e.target.value })}
                         placeholder="+92-3XX-XXXXXXX"
-                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                       />
                       {subErrors.phone && <p className="mt-1.5 text-xs text-red-500">{subErrors.phone}</p>}
                     </div>
@@ -291,7 +309,7 @@ export function SubscriptionPackagePage({
                         value={subValues.email}
                         onChange={(e) => setSubValues({ ...subValues, email: e.target.value })}
                         placeholder="you@example.com"
-                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                       />
                       {subErrors.email && <p className="mt-1.5 text-xs text-red-500">{subErrors.email}</p>}
                     </div>
@@ -310,7 +328,7 @@ export function SubscriptionPackagePage({
                         onChange={(e) =>
                           setSubValues({ ...subValues, subscription: e.target.value })
                         }
-                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                       >
                         <option value="Starter Package">Starter Package</option>
                         <option value="Growth Package">Growth Package</option>
@@ -336,7 +354,7 @@ export function SubscriptionPackagePage({
                       value={subValues.title}
                       onChange={(e) => setSubValues({ ...subValues, title: e.target.value })}
                       placeholder="Project or brand title"
-                      className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                      className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                     />
                     {subErrors.title && <p className="mt-1.5 text-xs text-red-500">{subErrors.title}</p>}
                   </div>
@@ -355,7 +373,7 @@ export function SubscriptionPackagePage({
                       value={subValues.specialNote}
                       onChange={(e) => setSubValues({ ...subValues, specialNote: e.target.value })}
                       placeholder="Share your goals, launch dates, and any specific deliverables..."
-                      className="w-full rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-3 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none resize-y"
+                      className="w-full rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-3 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none resize-y"
                     />
                     {subErrors.specialNote && (
                       <p className="mt-1.5 text-xs text-red-500">{subErrors.specialNote}</p>
@@ -364,7 +382,7 @@ export function SubscriptionPackagePage({
 
                   <button
                     type="submit"
-                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#EE7104] px-8 py-3 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] transition-colors cursor-pointer"
+                    className="inline-flex w-full sm:w-auto min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#EE7104] px-8 py-3 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] hover:scale-[1.03] hover:shadow-[0_0_26px_rgba(238,113,4,0.45)] transition-all duration-200 cursor-pointer"
                   >
                     <span>SUBMIT SUBSCRIPTION REQUEST</span>
                     <ArrowUpRight className="h-4 w-4" />
@@ -397,7 +415,7 @@ export function SubscriptionPackagePage({
                         value={customValues.name}
                         onChange={(e) => setCustomValues({ ...customValues, name: e.target.value })}
                         placeholder="Enter your full name"
-                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                       />
                       {customErrors.name && (
                         <p className="mt-1.5 text-xs text-red-500">{customErrors.name}</p>
@@ -418,7 +436,7 @@ export function SubscriptionPackagePage({
                         value={customValues.phone}
                         onChange={(e) => setCustomValues({ ...customValues, phone: e.target.value })}
                         placeholder="+92-3XX-XXXXXXX"
-                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                       />
                       {customErrors.phone && (
                         <p className="mt-1.5 text-xs text-red-500">{customErrors.phone}</p>
@@ -441,7 +459,7 @@ export function SubscriptionPackagePage({
                         value={customValues.email}
                         onChange={(e) => setCustomValues({ ...customValues, email: e.target.value })}
                         placeholder="you@example.com"
-                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                       />
                       {customErrors.email && (
                         <p className="mt-1.5 text-xs text-red-500">{customErrors.email}</p>
@@ -462,7 +480,7 @@ export function SubscriptionPackagePage({
                         value={customValues.title}
                         onChange={(e) => setCustomValues({ ...customValues, title: e.target.value })}
                         placeholder="Custom bundle title"
-                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                        className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                       />
                       {customErrors.title && (
                         <p className="mt-1.5 text-xs text-red-500">{customErrors.title}</p>
@@ -486,7 +504,7 @@ export function SubscriptionPackagePage({
                         setCustomValues({ ...customValues, productsName: e.target.value })
                       }
                       placeholder="e.g. Graphic Design, Web Design, SEO, Video Production, Custom Song Creation"
-                      className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                      className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                     />
                     {customErrors.productsName && (
                       <p className="mt-1.5 text-xs text-red-500">{customErrors.productsName}</p>
@@ -509,7 +527,7 @@ export function SubscriptionPackagePage({
                         setCustomValues({ ...customValues, specialNote: e.target.value })
                       }
                       placeholder="Describe your target deliverables, schedule, and technical preferences..."
-                      className="w-full rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-3 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none resize-y"
+                      className="w-full rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-3 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none resize-y"
                     />
                     {customErrors.specialNote && (
                       <p className="mt-1.5 text-xs text-red-500">{customErrors.specialNote}</p>
@@ -518,7 +536,7 @@ export function SubscriptionPackagePage({
 
                   <button
                     type="submit"
-                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#EE7104] px-8 py-3 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] transition-colors cursor-pointer"
+                    className="inline-flex w-full sm:w-auto min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#EE7104] px-8 py-3 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] hover:scale-[1.03] hover:shadow-[0_0_26px_rgba(238,113,4,0.45)] transition-all duration-200 cursor-pointer"
                   >
                     <span>SUBMIT CUSTOM PACKAGE</span>
                     <ArrowUpRight className="h-4 w-4" />

@@ -44,7 +44,8 @@ export function buildMailtoUrl(subject: string, body: string): string {
 export function createSubmissionSummary(
   formType: string,
   subject: string,
-  fields: Array<{ label: string; value: string }>
+  fields: Array<{ label: string; value: string }>,
+  overrideId?: string
 ): SubmissionSummary {
   const cleanFields = fields.filter((f) => f.value.trim().length > 0);
   const lines = [
@@ -54,7 +55,7 @@ export function createSubmissionSummary(
     ...cleanFields.map((f) => `${f.label}: ${f.value}`),
   ];
   const messageBody = lines.join('\n');
-  const code = `GS-${Date.now().toString(36).slice(-5).toUpperCase()}`;
+  const code = overrideId || `GS-${Date.now().toString(36).slice(-5).toUpperCase()}`;
 
   return {
     id: code,

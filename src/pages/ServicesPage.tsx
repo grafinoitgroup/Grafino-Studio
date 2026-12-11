@@ -1,7 +1,21 @@
 import { useState } from 'react';
 import { ArrowUpRight, Check, Search } from 'lucide-react';
-import { CORE_SERVICES, RoutePath, STUDIO_INFO, ServiceItem } from '../data/studioData';
+import {
+  CORE_SERVICES,
+  RoutePath,
+  STUDIO_IMAGES,
+  STUDIO_INFO,
+  ServiceItem,
+} from '../data/studioData';
 import { filterServices } from '../utils/studioLogic';
+import { ClientReviewsMarquee } from '../components/ClientReviewsMarquee';
+import { HoverPreviewIndex } from '../components/HoverPreviewIndex';
+import { MagneticButton } from '../components/MagneticButton';
+import { PreFooterCtaBanner } from '../components/PreFooterCtaBanner';
+import { Reveal } from '../components/Reveal';
+import { ScrambleText } from '../components/ScrambleText';
+import { SpotlightCard } from '../components/SpotlightCard';
+import { StudioBentoGrid } from '../components/StudioBentoGrid';
 import { TeamQuoteCarousel } from '../components/TeamQuoteCarousel';
 
 interface ServicesPageProps {
@@ -22,22 +36,47 @@ export function ServicesPage({ onNavigate }: ServicesPageProps) {
     return 'tint-orange-top';
   };
 
+  const getServicePreview = (service: ServiceItem) => {
+    switch (service.category) {
+      case 'Design':
+        return {
+          src: service.id === 'print-marketing' ? STUDIO_IMAGES.showcaseEditorial : STUDIO_IMAGES.brandDesign,
+          alt: `${service.title} editorial craft preview`,
+        };
+      case 'Engineering':
+        return {
+          src: STUDIO_IMAGES.webEngineering,
+          alt: `${service.title} architecture workspace preview`,
+        };
+      case 'Production':
+        return {
+          src: STUDIO_IMAGES.videoProduction,
+          alt: `${service.title} studio production preview`,
+        };
+      default:
+        return {
+          src: STUDIO_IMAGES.digitalGrowth,
+          alt: `${service.title} strategic growth preview`,
+        };
+    }
+  };
+
   return (
-    <div className="pt-28 pb-20 sm:pt-36 sm:pb-28">
+    <div className="pt-24 pb-16 sm:pt-28 sm:pb-24 lg:pt-36 lg:pb-28">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
         {/* Page Header */}
-        <div className="max-w-3xl">
+        <Reveal className="max-w-3xl">
           <p className="font-mono-tech text-[11px] text-[#D46200] dark:text-[#EE7104] mb-4">
-            [ 09 CORE DISCIPLINES + GRAFINO AI ]
+            <ScrambleText text="09 CORE DISCIPLINES + GRAFINO AI" trigger="inView" />
           </p>
-          <h1 className="font-display text-4xl sm:text-6xl font-extrabold tracking-tight text-[#0A0A0A] dark:text-white leading-[0.98] text-balance">
+          <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#0A0A0A] dark:text-white leading-[0.98] text-balance">
             Full-spectrum services built for{' '}
             <span className="font-editorial font-normal text-[#EE7104]">execution.</span>
           </h1>
           <p className="mt-5 text-base sm:text-lg leading-relaxed text-[#52525B] dark:text-[#9CA3AF]">
             {STUDIO_INFO.tagline} Every core discipline includes a Free Demo option so you can verify craft before committing.
           </p>
-        </div>
+        </Reveal>
 
         {/* Interactive Filter Controls & Search */}
         <div className="mt-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-y border-[#E5E7EB] dark:border-[#262626] py-5">
@@ -74,7 +113,7 @@ export function ServicesPage({ onNavigate }: ServicesPageProps) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search services or deliverables..."
-              className="w-full min-h-[42px] rounded-full border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] pl-10 pr-4 py-2 text-sm text-[#0A0A0A] dark:text-white placeholder:text-[#71717A] focus:border-[#EE7104] focus:outline-none"
+              className="w-full min-h-[42px] rounded-full border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] pl-10 pr-4 py-2 text-base sm:text-sm text-[#0A0A0A] dark:text-white placeholder:text-[#71717A] focus:border-[#EE7104] focus:outline-none"
             />
           </div>
         </div>
@@ -98,17 +137,19 @@ export function ServicesPage({ onNavigate }: ServicesPageProps) {
           </div>
         ) : (
           <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {visibleServices.map((service) => (
-              <article
-                key={service.id}
-                className={`flex flex-col justify-between rounded-2xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] p-6 sm:p-7 ${getTint(
-                  service.tint
-                )} transition-colors hover:border-[#EE7104]/70`}
-              >
+            {visibleServices.map((service, idx) => (
+              <Reveal key={service.id} delay={(idx % 3) * 0.06} className="h-full">
+                <SpotlightCard className="h-full">
+                  <article
+                    data-cursor="expand"
+                    className={`flex h-full flex-col justify-between rounded-[15px] border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] p-6 sm:p-7 ${getTint(
+                      service.tint
+                    )} transition-all duration-300 hover:border-[#EE7104]/70 hover:-translate-y-0.5`}
+                  >
                 <div>
                   <div className="flex items-center justify-between gap-2 font-mono-tech text-[10px]">
                     <span className="text-[#D46200] dark:text-[#EE7104] tabular-nums">
-                      [ {service.index} ] · {service.shortTag}
+                      {service.index} · {service.shortTag}
                     </span>
                     {service.freeDemo && (
                       <span className="text-[#0A0A0A] dark:text-white font-semibold">
@@ -147,7 +188,7 @@ export function ServicesPage({ onNavigate }: ServicesPageProps) {
                         `?service=${encodeURIComponent(service.title)}`
                       )
                     }
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#EE7104] px-4 py-2 font-mono-tech text-[10px] font-semibold text-white hover:bg-[#d86502] transition-colors cursor-pointer"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#EE7104] px-4 py-2 font-mono-tech text-[10px] font-semibold text-white hover:bg-[#d86502] hover:scale-[1.03] hover:shadow-[0_0_20px_rgba(238,113,4,0.42)] transition-all duration-200 cursor-pointer"
                   >
                     <span>REQUEST FREE DEMO</span>
                     <ArrowUpRight className="h-3.5 w-3.5" />
@@ -165,54 +206,100 @@ export function ServicesPage({ onNavigate }: ServicesPageProps) {
                     GET QUOTE
                   </button>
                 </div>
-              </article>
+                  </article>
+                </SpotlightCard>
+              </Reveal>
             ))}
           </div>
         )}
 
+        {/* Hairline-Divided Editorial Service Directory with Floating Hover Preview Thumbnail */}
+        <section className="mt-20 border-t border-[#E5E7EB] dark:border-[#262626] pt-16">
+          <Reveal className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <p className="font-mono-tech text-[11px] text-[#D46200] dark:text-[#EE7104] mb-3">
+                <ScrambleText text="RAPID DISCIPLINE INDEX" trigger="inView" />
+              </p>
+              <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0A0A0A] dark:text-white">
+                Inspect all 9 studio{' '}
+                <span className="font-editorial font-normal text-[#EE7104]">tracks.</span>
+              </h2>
+            </div>
+            <p className="font-mono-tech text-[10px] text-[#52525B] dark:text-[#9CA3AF]">
+              HOVER TO PREVIEW · CLICK TO BOOK FREE DEMO
+            </p>
+          </Reveal>
+
+          <HoverPreviewIndex
+            testId="services-hover-index"
+            items={CORE_SERVICES.map((service) => {
+              const preview = getServicePreview(service);
+              return {
+                id: service.id,
+                index: service.index,
+                category: service.shortTag,
+                title: service.title,
+                meta: service.freeDemo ? 'FREE DEMO INCLUDED' : service.category.toUpperCase(),
+                summary: service.summary,
+                previewImage: preview.src,
+                previewAlt: preview.alt,
+                accent: service.tint,
+                actionLabel: 'BOOK DEMO',
+                onAction: () =>
+                  onNavigate('/appointments', `?service=${encodeURIComponent(service.title)}`),
+              };
+            })}
+          />
+        </section>
+
+        {/* Interactive Studio Bento Grid with Live Micro-Previews */}
+        <StudioBentoGrid onNavigate={onNavigate} variant="services" />
+
         {/* Grafino AI Solutions Highlight Strip */}
-        <div className="mt-12 rounded-2xl border border-[#EE7104]/50 bg-[#FFFFFF] dark:bg-[#111111] p-6 sm:p-10 tint-orange-top flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-          <div className="max-w-2xl">
-            <p className="font-mono-tech text-[11px] text-[#D46200] dark:text-[#EE7104]">
-              [ 10 ] · PAKISTAN&apos;S 1ST AI PLATFORM
-            </p>
-            <h2 className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-[#0A0A0A] dark:text-white">
-              Grafino AI Solutions
-            </h2>
-            <p className="mt-2 text-sm sm:text-base text-[#52525B] dark:text-[#9CA3AF]">
-              Extend your design and engineering pipeline with our dedicated AI platform built by Grafino Studio.
-            </p>
+        <Reveal>
+          <div className="mt-12 rounded-2xl border border-[#EE7104]/50 bg-[#FFFFFF] dark:bg-[#111111] p-6 sm:p-10 tint-orange-top flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+            <div className="max-w-2xl">
+              <p className="font-mono-tech text-[11px] text-[#D46200] dark:text-[#EE7104]">
+                <ScrambleText text="10 · PAKISTAN'S 1ST AI PLATFORM" trigger="inView" />
+              </p>
+              <h2 className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-[#0A0A0A] dark:text-white">
+                Grafino AI Solutions
+              </h2>
+              <p className="mt-2 text-sm sm:text-base text-[#52525B] dark:text-[#9CA3AF]">
+                Extend your design and engineering pipeline with our dedicated AI platform built by Grafino Studio.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 shrink-0">
+              <MagneticButton
+                href={STUDIO_INFO.aiPlatformUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                showDualArrow
+                className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#EE7104] px-6 py-3 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] hover:shadow-[0_0_24px_rgba(238,113,4,0.45)] transition-colors duration-200"
+              >
+                {STUDIO_INFO.aiPlatformCta.toUpperCase()}
+              </MagneticButton>
+              <button
+                type="button"
+                onClick={() => onNavigate('/our-ai-tools')}
+                className="inline-flex min-h-[46px] items-center rounded-full border border-[#E5E7EB] dark:border-[#262626] px-6 py-3 font-mono-tech text-xs font-semibold text-[#0A0A0A] dark:text-white hover:border-[#EE7104] hover:scale-[1.03] transition-all duration-200 cursor-pointer"
+              >
+                AI DETAILS
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-3 shrink-0">
-            <a
-              href={STUDIO_INFO.aiPlatformUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#EE7104] px-6 py-3 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] transition-colors"
-            >
-              <span>{STUDIO_INFO.aiPlatformCta.toUpperCase()}</span>
-              <ArrowUpRight className="h-4 w-4" />
-            </a>
-            <button
-              type="button"
-              onClick={() => onNavigate('/our-ai-tools')}
-              className="inline-flex min-h-[46px] items-center rounded-full border border-[#E5E7EB] dark:border-[#262626] px-6 py-3 font-mono-tech text-xs font-semibold text-[#0A0A0A] dark:text-white hover:border-[#EE7104] transition-colors cursor-pointer"
-            >
-              AI DETAILS
-            </button>
-          </div>
-        </div>
+        </Reveal>
 
         {/* Leadership Quote Carousel */}
-        <div className="mt-16">
+        <Reveal className="mt-16">
           <TeamQuoteCarousel />
-        </div>
+        </Reveal>
 
         {/* Verified Delivery Commitment */}
         <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-[#E5E7EB] dark:border-[#262626] pt-12">
           <div>
             <p className="font-mono-tech text-[10px] text-[#D46200] dark:text-[#EE7104]">
-              [ PARTNER STANDARD 01 ]
+              PARTNER STANDARD 01
             </p>
             <h3 className="mt-2 font-display text-lg font-bold text-[#0A0A0A] dark:text-white">
               Direct Specialist Access
@@ -223,7 +310,7 @@ export function ServicesPage({ onNavigate }: ServicesPageProps) {
           </div>
           <div>
             <p className="font-mono-tech text-[10px] text-[#D46200] dark:text-[#EE7104]">
-              [ PARTNER STANDARD 02 ]
+              PARTNER STANDARD 02
             </p>
             <h3 className="mt-2 font-display text-lg font-bold text-[#0A0A0A] dark:text-white">
               Transparent Custom Quotes
@@ -234,7 +321,7 @@ export function ServicesPage({ onNavigate }: ServicesPageProps) {
           </div>
           <div>
             <p className="font-mono-tech text-[10px] text-[#D46200] dark:text-[#EE7104]">
-              [ PARTNER STANDARD 03 ]
+              PARTNER STANDARD 03
             </p>
             <h3 className="mt-2 font-display text-lg font-bold text-[#0A0A0A] dark:text-white">
               85% Repeat Client Retention
@@ -244,6 +331,11 @@ export function ServicesPage({ onNavigate }: ServicesPageProps) {
             </p>
           </div>
         </div>
+      </div>
+
+      <div className="mt-16">
+        <ClientReviewsMarquee />
+        <PreFooterCtaBanner onNavigate={onNavigate} />
       </div>
     </div>
   );

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Lenis from 'lenis';
 import { RoutePath } from './data/studioData';
 import { SubmissionSummary, normalizeRoutePath } from './utils/studioLogic';
+import { CustomCursor } from './components/CustomCursor';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
+import { CurtainPhase, PageTransitionCurtain } from './components/PageTransitionCurtain';
 import { Preloader } from './components/Preloader';
 import { ScrollProgressRail } from './components/ScrollProgressRail';
 import { SubmissionModal } from './components/SubmissionModal';
@@ -19,17 +21,8 @@ import { PricingPage } from './pages/PricingPage';
 import { ServicesPage } from './pages/ServicesPage';
 import { SubscriptionPackagePage } from './pages/SubscriptionPackagePage';
 
-function readInitialTheme(): 'dark' | 'light' {
-  try {
-    const saved = window.localStorage.getItem('grafino-theme');
-    return saved === 'light' ? 'light' : 'dark';
-  } catch {
-    return 'dark';
-  }
-}
-
 export default function App() {
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => readInitialTheme());
+  const theme = 'dark' as const;
   const [currentPath, setCurrentPath] = useState<RoutePath>(() =>
     normalizeRoutePath(window.location.pathname)
   );
@@ -41,32 +34,91 @@ export default function App() {
   const [preloaderDone, setPreloaderDone] = useState(skipPreloader);
   const [activeSubmission, setActiveSubmission] = useState<SubmissionSummary | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [curtainPhase, setCurtainPhase] = useState<CurtainPhase>('idle');
+  const lenisRef = useRef<Lenis | null>(null);
+  const swapTimerRef = useRef<number>(0);
+  const exitTimerRef = useRef<number>(0);
 
-  // Sync theme to <html class="dark"> and persist in localStorage
+  // Enforce Dark Mode only across the application
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    document.documentElement.classList.add('dark');
     try {
-      window.localStorage.setItem('grafino-theme', theme);
+      window.localStorage.setItem('grafino-theme', 'dark');
     } catch {
       // ignore storage failure in private contexts
     }
-  }, [theme]);
+  }, []);
+
+  // Global Lenis smooth inertia scroll synced with requestAnimationFrame
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    const lenis = new Lenis({
+      lerp: 0.085,
+      smoothWheel: true,
+    });
+    lenisRef.current = lenis;
+
+    let rafId = 0;
+    const raf = (time: number) => {
+      lenis.raf(time);
+      rafId = window.requestAnimationFrame(raf);
+    };
+    rafId = window.requestAnimationFrame(raf);
+
+    // Smoothly scroll in-page hash links via Lenis
+    const handleHashClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const anchor = target?.closest<HTMLAnchorElement>('a[href^="#"]');
+      if (!anchor) return;
+      const hash = anchor.getAttribute('href');
+      if (!hash || hash.length <= 1) return;
+      const section = document.querySelector<HTMLElement>(hash);
+      if (!section) return;
+      event.preventDefault();
+      lenis.scrollTo(section, { offset: -64 });
+    };
+
+    document.addEventListener('click', handleHashClick);
+
+    return () => {
+      document.removeEventListener('click', handleHashClick);
+      window.cancelAnimationFrame(rafId);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, []);
+
+  const lockScroll = useCallback((locked: boolean) => {
+    if (locked) {
+      lenisRef.current?.stop();
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+      lenisRef.current?.start();
+    }
+  }, []);
+
+  const scrollToTop = useCallback((immediate = false) => {
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(0, { immediate });
+    } else {
+      window.scrollTo({ top: 0, behavior: immediate ? 'auto' : 'smooth' });
+    }
+  }, []);
 
   // Listen for browser back/forward history changes
   useEffect(() => {
     const handlePop = () => {
       setCurrentPath(normalizeRoutePath(window.location.pathname));
       setSearchParamsStr(window.location.search);
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      scrollToTop(true);
     };
     window.addEventListener('popstate', handlePop);
     return () => window.removeEventListener('popstate', handlePop);
-  }, []);
+  }, [scrollToTop]);
 
   // Auto-dismiss transient social link notice
   useEffect(() => {
@@ -75,17 +127,48 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [notice]);
 
-  const navigate = useCallback((path: RoutePath, query = '') => {
-    const nextUrl = `${path}${query}`;
-    window.history.pushState({}, '', nextUrl);
-    setCurrentPath(path);
-    setSearchParamsStr(query);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(swapTimerRef.current);
+      window.clearTimeout(exitTimerRef.current);
+    };
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, []);
+  const navigate = useCallback(
+    (path: RoutePath, query = '') => {
+      const nextUrl = `${path}${query}`;
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      window.clearTimeout(swapTimerRef.current);
+      window.clearTimeout(exitTimerRef.current);
+
+      if (prefersReduced || path === currentPath) {
+        window.history.pushState({}, '', nextUrl);
+        setCurrentPath(path);
+        setSearchParamsStr(query);
+        scrollToTop(true);
+        setCurtainPhase('idle');
+        return;
+      }
+
+      setCurtainPhase('entering');
+
+      swapTimerRef.current = window.setTimeout(() => {
+        window.history.pushState({}, '', nextUrl);
+        setCurrentPath(path);
+        setSearchParamsStr(query);
+        scrollToTop(true);
+        setCurtainPhase('exiting');
+
+        exitTimerRef.current = window.setTimeout(() => {
+          setCurtainPhase('idle');
+        }, 185);
+      }, 175);
+    },
+    [currentPath, scrollToTop]
+  );
 
   const handleSocialPlaceholder = useCallback((network: string) => {
     setNotice(
@@ -105,6 +188,7 @@ export default function App() {
         return (
           <HomePage
             theme={theme}
+            ready={preloaderDone}
             onNavigate={navigate}
             onSubmitted={setActiveSubmission}
             onSocialPlaceholderClick={handleSocialPlaceholder}
@@ -134,7 +218,7 @@ export default function App() {
           />
         );
       case '/events':
-        return <EventsPage onSubmitted={setActiveSubmission} />;
+        return <EventsPage onSubmitted={setActiveSubmission} onLockScroll={lockScroll} />;
       case '/jobs':
         return <JobsPage onSubmitted={setActiveSubmission} />;
       case '/about-us':
@@ -155,48 +239,61 @@ export default function App() {
       data-theme={theme}
       data-route={currentPath}
       data-ready={preloaderDone ? 'true' : 'false'}
-      className="min-h-screen bg-[#FAFAFA] text-[#0A0A0A] dark:bg-[#050505] dark:text-white"
+      className="min-h-[100dvh] bg-[#FAFAFA] text-[#0A0A0A] dark:bg-[#050505] dark:text-white"
     >
+      {/* Global Subtle SVG Film Grain Overlay */}
+      <div
+        aria-hidden="true"
+        data-testid="film-grain-overlay"
+        className="pointer-events-none fixed inset-0 z-[85] opacity-[0.015] dark:opacity-[0.028]"
+      >
+        <svg className="h-full w-full" xmlns="http://www.w3.org/2000/svg">
+          <filter id="grafino-film-grain">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.82"
+              numOctaves="3"
+              stitchTiles="stitch"
+            />
+          </filter>
+          <rect width="100%" height="100%" filter="url(#grafino-film-grain)" />
+        </svg>
+      </div>
+
+      <PageTransitionCurtain phase={curtainPhase} />
+
+      <CustomCursor />
+
       <Preloader skip={skipPreloader} onComplete={() => setPreloaderDone(true)} />
 
       <Navbar
         currentPath={currentPath}
         onNavigate={navigate}
-        theme={theme}
-        onToggleTheme={toggleTheme}
+        onLockScroll={lockScroll}
       />
 
       <ScrollProgressRail />
 
-      <main className="min-h-[70vh]">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentPath}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {renderPage()}
-          </motion.div>
-        </AnimatePresence>
-      </main>
+      {/* Direct render inside <main> with zero ancestor CSS transform so position: sticky never breaks */}
+      <main className="min-h-[70dvh]">{renderPage()}</main>
 
       <Footer
         onNavigate={navigate}
         onSocialPlaceholderClick={handleSocialPlaceholder}
+        onScrollToTop={() => scrollToTop(false)}
       />
 
       <SubmissionModal
         submission={activeSubmission}
         onClose={() => setActiveSubmission(null)}
+        onLockScroll={lockScroll}
       />
 
       {notice && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 left-1/2 z-[80] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-xl border border-[#EE7104] bg-[#FFFFFF] dark:bg-[#111111] px-4 py-3 text-xs text-[#0A0A0A] dark:text-white"
+          className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-1/2 z-[80] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-xl border border-[#EE7104] bg-[#FFFFFF] dark:bg-[#111111] px-4 py-3 text-xs text-[#0A0A0A] dark:text-white"
         >
           {notice}
         </div>

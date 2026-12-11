@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
+import {
+  motion,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+  useVelocity,
+} from 'motion/react';
 import { RoutePath, SHOWCASE_WORKS, ShowcaseWork } from '../data/studioData';
 import { EditorialImage } from './EditorialImage';
+import { Reveal } from './Reveal';
+import { ScrambleText } from './ScrambleText';
 
 interface HorizontalTrackProps {
   onNavigate: (path: RoutePath) => void;
@@ -14,7 +25,7 @@ function ShowcaseMockup({ work }: { work: ShowcaseWork }) {
         <EditorialImage
           src={work.image}
           alt={work.title}
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105"
         />
       </div>
     );
@@ -129,36 +140,114 @@ function ShowcaseMockup({ work }: { work: ShowcaseWork }) {
 
 export function HorizontalTrack({ onNavigate }: HorizontalTrackProps) {
   const outerRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
   const mobileRailRef = useRef<HTMLDivElement>(null);
-  const [progress, setProgress] = useState(0);
+
+  const prefersReduced = useReducedMotion();
+  const [maxScrollX, setMaxScrollX] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  useEffect(() => {
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+  const { scrollY, scrollYProgress } = useScroll({
+    target: outerRef,
+    offset: ['start start', 'end end'],
+  });
 
-    const handleScroll = () => {
-      if (window.innerWidth < 1024 || !outerRef.current) return;
-      const rect = outerRef.current.getBoundingClientRect();
-      const scrollable = rect.height - window.innerHeight;
-      if (scrollable <= 0) return;
-      const ratio = Math.min(Math.max(-rect.top / scrollable, 0), 1);
-      setProgress(ratio);
-      setActiveIndex(Math.min(SHOWCASE_WORKS.length - 1, Math.round(ratio * (SHOWCASE_WORKS.length - 1))));
+  // Mobile (<768px) scroll-scrubbed entrance as the section enters the viewport
+  const { scrollYProgress: mobileEntranceProgress } = useScroll({
+    target: outerRef,
+    offset: ['start 92%', 'start 42%'],
+  });
+
+  const smoothMobileEntrance = useSpring(mobileEntranceProgress, {
+    stiffness: 130,
+    damping: 24,
+    mass: 0.25,
+  });
+
+  const mobileRailX = useTransform(smoothMobileEntrance, [0, 1], [42, 0]);
+  const mobileRailOpacity = useTransform(smoothMobileEntrance, [0, 1], [0.35, 1]);
+  const mobileCardScale = useTransform(smoothMobileEntrance, [0, 1], [0.95, 1]);
+
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 120,
+    damping: 26,
+    mass: 0.25,
+  });
+
+  const scrollVelocity = useVelocity(scrollY);
+  const rawSkew = useTransform(scrollVelocity, [-1800, 0, 1800], [-2, 0, 2]);
+  const smoothSkewX = useSpring(rawSkew, {
+    stiffness: 180,
+    damping: 26,
+    mass: 0.3,
+  });
+
+  const trackX = useTransform(smoothProgress, [0, 1], [0, -maxScrollX]);
+  const railScaleX = useTransform(smoothProgress, [0, 1], [0.12, 1]);
+
+  useMotionValueEvent(scrollYProgress, 'change', (latest) => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) return;
+    const idx = Math.min(
+      SHOWCASE_WORKS.length - 1,
+      Math.max(0, Math.round(latest * (SHOWCASE_WORKS.length - 1)))
+    );
+    setActiveIndex(idx);
+  });
+
+  useEffect(() => {
+    const measure = () => {
+      if (!viewportRef.current || !trackRef.current) return;
+      const overflow = Math.max(trackRef.current.scrollWidth - viewportRef.current.clientWidth, 0);
+      setMaxScrollX(overflow);
     };
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
+    measure();
+    window.addEventListener('resize', measure);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && trackRef.current && viewportRef.current) {
+      observer = new ResizeObserver(measure);
+      observer.observe(trackRef.current);
+      observer.observe(viewportRef.current);
+    }
+
+    return () => {
+      window.removeEventListener('resize', measure);
+      observer?.disconnect();
+    };
   }, []);
+
+  const handleMobileRailScroll = () => {
+    const el = mobileRailRef.current;
+    if (!el) return;
+    const firstCard = el.querySelector<HTMLElement>('article');
+    const stride = (firstCard?.offsetWidth ?? el.clientWidth * 0.84) + 16;
+    if (stride <= 0) return;
+    const idx = Math.min(
+      SHOWCASE_WORKS.length - 1,
+      Math.max(0, Math.round(el.scrollLeft / stride))
+    );
+    setActiveIndex(idx);
+  };
 
   const stepCard = (dir: -1 | 1) => {
     const next = Math.min(Math.max(activeIndex + dir, 0), SHOWCASE_WORKS.length - 1);
     setActiveIndex(next);
-    setProgress(next / Math.max(SHOWCASE_WORKS.length - 1, 1));
-    if (mobileRailRef.current && window.innerWidth < 1024) {
-      const cardWidth = mobileRailRef.current.clientWidth * 0.85;
-      mobileRailRef.current.scrollTo({ left: next * cardWidth, behavior: 'smooth' });
+
+    if (window.innerWidth >= 768 && outerRef.current) {
+      const rect = outerRef.current.getBoundingClientRect();
+      const sectionTop = rect.top + window.scrollY;
+      const scrollable = Math.max(outerRef.current.offsetHeight - window.innerHeight, 1);
+      const ratio = next / Math.max(SHOWCASE_WORKS.length - 1, 1);
+      window.scrollTo({
+        top: sectionTop + scrollable * ratio,
+        behavior: prefersReduced ? 'auto' : 'smooth',
+      });
+    } else if (mobileRailRef.current) {
+      const firstCard = mobileRailRef.current.querySelector<HTMLElement>('article');
+      const stride = (firstCard?.offsetWidth ?? mobileRailRef.current.clientWidth * 0.84) + 16;
+      mobileRailRef.current.scrollTo({ left: next * stride, behavior: 'smooth' });
     }
   };
 
@@ -172,62 +261,68 @@ export function HorizontalTrack({ onNavigate }: HorizontalTrackProps) {
     <section
       id="selected-works"
       ref={outerRef}
-      className="relative border-t border-[#E5E7EB] dark:border-[#262626] lg:h-[220vh]"
+      className="relative scroll-mt-16 border-t border-[#E5E7EB] dark:border-[#262626] md:h-[195vh] lg:h-[240vh]"
       aria-label="Selected Works and Featured Capabilities"
     >
-      <div className="lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-center overflow-hidden py-20 lg:py-12">
+      <div className="md:sticky md:top-0 md:flex md:h-[100dvh] md:flex-col md:justify-center overflow-hidden py-16 sm:py-20 md:py-10 lg:py-12">
         <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10">
           {/* Header Row */}
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between mb-10">
-            <div>
-              <p className="font-mono-tech text-[11px] text-[#D46200] dark:text-[#EE7104] mb-3">
-                [ SELECTED WORKS / FEATURED TRACKS ]
-              </p>
-              <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#0A0A0A] dark:text-white leading-[0.98]">
-                PROJECT{' '}
-                <span className="font-editorial font-normal text-[#EE7104]">index</span>
-              </h2>
-            </div>
+          <Reveal>
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between mb-10">
+              <div>
+                <p className="font-mono-tech text-[11px] text-[#D46200] dark:text-[#EE7104] mb-3">
+                  <ScrambleText text="SELECTED WORKS / FEATURED TRACKS" trigger="inView" />
+                </p>
+                <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#0A0A0A] dark:text-white leading-[0.98]">
+                  PROJECT{' '}
+                  <span className="font-editorial font-normal text-[#EE7104]">index</span>
+                </h2>
+              </div>
 
-            <div className="flex items-center gap-3">
-              <span className="font-mono-tech text-[11px] text-[#52525B] dark:text-[#9CA3AF] tabular-nums mr-2">
-                {String(activeIndex + 1).padStart(2, '0')} / {String(SHOWCASE_WORKS.length).padStart(2, '0')}
-              </span>
-              <button
-                type="button"
-                onClick={() => stepCard(-1)}
-                disabled={activeIndex === 0}
-                aria-label="Previous featured showcase card"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] text-[#0A0A0A] dark:text-white disabled:opacity-35 hover:border-[#EE7104] transition-colors cursor-pointer"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => stepCard(1)}
-                disabled={activeIndex === SHOWCASE_WORKS.length - 1}
-                aria-label="Next featured showcase card"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] text-[#0A0A0A] dark:text-white disabled:opacity-35 hover:border-[#EE7104] transition-colors cursor-pointer"
-              >
-                <ArrowRight className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-3">
+                <span className="font-mono-tech text-[11px] text-[#52525B] dark:text-[#9CA3AF] tabular-nums mr-2">
+                  {String(activeIndex + 1).padStart(2, '0')} / {String(SHOWCASE_WORKS.length).padStart(2, '0')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => stepCard(-1)}
+                  disabled={activeIndex === 0}
+                  aria-label="Previous featured showcase card"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] text-[#0A0A0A] dark:text-white disabled:opacity-35 hover:border-[#EE7104] transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepCard(1)}
+                  disabled={activeIndex === SHOWCASE_WORKS.length - 1}
+                  aria-label="Next featured showcase card"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] text-[#0A0A0A] dark:text-white disabled:opacity-35 hover:border-[#EE7104] transition-colors cursor-pointer"
+                >
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-          </div>
+          </Reveal>
 
-          {/* Desktop Scroll-Linked Track */}
-          <div className="hidden lg:block overflow-hidden">
-            <div
-              className="flex gap-6 will-change-transform transition-transform duration-150 ease-out"
+          {/* Tablet (768px+) & Desktop Scroll-Scrubbed Pinned Track */}
+          <div ref={viewportRef} className="hidden md:block overflow-hidden">
+            <motion.div
+              ref={trackRef}
               style={{
-                transform: `translate3d(-${progress * 42}%, 0, 0)`,
+                x: prefersReduced ? 0 : trackX,
+                skewX: prefersReduced ? 0 : smoothSkewX,
+                willChange: 'transform',
               }}
+              className="flex w-max gap-5 lg:gap-6 py-1"
             >
               {SHOWCASE_WORKS.map((work) => (
                 <article
                   key={work.id}
-                  className={`group flex w-[460px] shrink-0 flex-col justify-between rounded-2xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] p-6 ${getTintClass(
+                  data-cursor="expand"
+                  className={`group flex w-[380px] lg:w-[460px] shrink-0 flex-col justify-between rounded-2xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] p-5 lg:p-6 ${getTintClass(
                     work.tint
-                  )} transition-colors hover:border-[#EE7104]/70`}
+                  )} transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:border-[#EE7104]/80`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-4 pb-5 font-mono-tech text-[11px]">
@@ -245,7 +340,7 @@ export function HorizontalTrack({ onNavigate }: HorizontalTrackProps) {
                       <p className="text-xs text-[#52525B] dark:text-[#9CA3AF]">
                         {work.discipline}
                       </p>
-                      <h3 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-[#0A0A0A] dark:text-white">
+                      <h3 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-[#0A0A0A] dark:text-white group-hover:text-[#EE7104] transition-colors">
                         {work.title}
                       </h3>
                       <p className="mt-2.5 text-sm leading-relaxed text-[#52525B] dark:text-[#9CA3AF]">
@@ -269,68 +364,91 @@ export function HorizontalTrack({ onNavigate }: HorizontalTrackProps) {
                         onNavigate(work.mockupStyle === 'ai' ? '/our-ai-tools' : '/services')
                       }
                       aria-label={`Explore ${work.title}`}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E5E7EB] dark:border-[#262626] text-[#0A0A0A] dark:text-white group-hover:border-[#EE7104] group-hover:text-[#EE7104] transition-colors cursor-pointer"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E5E7EB] dark:border-[#262626] text-[#0A0A0A] dark:text-white group-hover:border-[#EE7104] group-hover:bg-[#EE7104] group-hover:text-white transition-all duration-200 cursor-pointer"
                     >
                       <ArrowUpRight className="h-4 w-4" />
                     </button>
                   </div>
                 </article>
               ))}
-            </div>
+            </motion.div>
           </div>
 
-          {/* Mobile & Tablet Touch-Swipe Track */}
-          <div
-            ref={mobileRailRef}
-            className="flex lg:hidden gap-4 overflow-x-auto snap-x snap-mandatory pb-4 no-scrollbar"
+          {/* Mobile (<768px) Scroll-Scrubbed Entrance + Native Touch-Swipe Track */}
+          <motion.div
+            data-testid="mobile-project-rail-wrapper"
+            className="md:hidden"
+            style={
+              prefersReduced
+                ? undefined
+                : {
+                    x: mobileRailX,
+                    opacity: mobileRailOpacity,
+                    willChange: 'transform, opacity',
+                  }
+            }
           >
-            {SHOWCASE_WORKS.map((work) => (
-              <article
-                key={work.id}
-                className={`group flex w-[85vw] sm:w-[400px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] p-5 ${getTintClass(
-                  work.tint
-                )}`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 pb-4 font-mono-tech text-[10px]">
-                    <span className="text-[#D46200] dark:text-[#EE7104]">{work.index}</span>
-                    <span className="text-[#52525B] dark:text-[#9CA3AF]">{work.category}</span>
-                  </div>
-                  <ShowcaseMockup work={work} />
-                  <div className="mt-5">
-                    <p className="text-xs text-[#52525B] dark:text-[#9CA3AF]">{work.discipline}</p>
-                    <h3 className="mt-1 font-display text-xl font-bold text-[#0A0A0A] dark:text-white">
-                      {work.title}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-[#52525B] dark:text-[#9CA3AF]">
-                      {work.summary}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-5 flex items-center justify-between border-t border-[#E5E7EB] dark:border-[#262626] pt-4">
-                  <span className="font-mono-tech text-[10px] text-[#D46200] dark:text-[#EE7104]">
-                    {work.highlights[0]}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onNavigate(work.mockupStyle === 'ai' ? '/our-ai-tools' : '/services')
-                    }
-                    className="inline-flex items-center gap-1 font-mono-tech text-[10px] text-[#0A0A0A] dark:text-white hover:text-[#EE7104] cursor-pointer"
-                  >
-                    <span>EXPLORE</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-
-          {/* Hairline progress rail */}
-          <div className="mt-8 hidden lg:block h-px w-full bg-[#E5E7EB] dark:bg-[#262626]">
             <div
-              className="h-full bg-[#EE7104] transition-transform duration-150 origin-left"
-              style={{ transform: `scaleX(${Math.max(0.15, progress)})` }}
+              ref={mobileRailRef}
+              onScroll={handleMobileRailScroll}
+              className="flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-pl-4 pb-4 no-scrollbar"
+            >
+              {SHOWCASE_WORKS.map((work) => (
+                <motion.article
+                  key={work.id}
+                  style={
+                    prefersReduced
+                      ? undefined
+                      : {
+                          scale: mobileCardScale,
+                          willChange: 'transform',
+                        }
+                  }
+                  className={`group flex w-[84vw] max-w-[360px] sm:w-[390px] sm:max-w-none shrink-0 snap-start flex-col justify-between rounded-2xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] p-5 ${getTintClass(
+                    work.tint
+                  )}`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 pb-4 font-mono-tech text-[10px]">
+                      <span className="text-[#D46200] dark:text-[#EE7104]">{work.index}</span>
+                      <span className="text-[#52525B] dark:text-[#9CA3AF]">{work.category}</span>
+                    </div>
+                    <ShowcaseMockup work={work} />
+                    <div className="mt-5">
+                      <p className="text-xs text-[#52525B] dark:text-[#9CA3AF]">{work.discipline}</p>
+                      <h3 className="mt-1 font-display text-xl font-bold text-[#0A0A0A] dark:text-white">
+                        {work.title}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-[#52525B] dark:text-[#9CA3AF]">
+                        {work.summary}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-5 flex items-center justify-between border-t border-[#E5E7EB] dark:border-[#262626] pt-3">
+                    <span className="font-mono-tech text-[10px] text-[#D46200] dark:text-[#EE7104]">
+                      {work.highlights[0]}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate(work.mockupStyle === 'ai' ? '/our-ai-tools' : '/services')
+                      }
+                      className="inline-flex min-h-[44px] items-center gap-1 px-2 font-mono-tech text-[10px] text-[#0A0A0A] dark:text-white hover:text-[#EE7104] cursor-pointer"
+                    >
+                      <span>EXPLORE</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </motion.article>
+              ))}
+            </div>
+          </motion.div>
+
+          {/* Hairline progress rail (Tablet 768px+ & Desktop) */}
+          <div className="mt-6 lg:mt-8 hidden md:block h-px w-full bg-[#E5E7EB] dark:bg-[#262626]">
+            <motion.div
+              className="h-full bg-[#EE7104] origin-left"
+              style={{ scaleX: prefersReduced ? 1 : railScaleX, willChange: 'transform' }}
             />
           </div>
         </div>

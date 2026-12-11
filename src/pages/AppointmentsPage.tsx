@@ -9,6 +9,8 @@ import {
   getUpcomingAppointmentDates,
   validateAppointmentForm,
 } from '../utils/studioLogic';
+import { submitStudioForm } from '../utils/apiClient';
+import { Reveal } from '../components/Reveal';
 
 interface AppointmentsPageProps {
   initialService?: string;
@@ -37,7 +39,7 @@ export function AppointmentsPage({ initialService, onSubmitted }: AppointmentsPa
     Array<{ id: string; service: string; date: string; timeSlot: string }>
   >([]);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const res = validateAppointmentForm(values);
     if (!res.valid) {
@@ -45,18 +47,26 @@ export function AppointmentsPage({ initialService, onSubmitted }: AppointmentsPa
       return;
     }
     setErrors({});
+    const fields = [
+      { label: 'Service', value: values.service },
+      { label: 'Preferred Date', value: values.date },
+      { label: 'Time Slot', value: values.timeSlot },
+      { label: 'Name', value: values.name },
+      { label: 'Phone', value: values.phone },
+      { label: 'Email', value: values.email },
+      { label: 'Notes', value: values.notes || 'None' },
+    ];
+    const subject = `Appointment Request: ${values.service} (${values.date} at ${values.timeSlot})`;
+    const serverRecord = await submitStudioForm({
+      formType: 'Consultation Appointment',
+      subject,
+      fields,
+    });
     const summary = createSubmissionSummary(
       'Consultation Appointment',
-      `Appointment Request: ${values.service} (${values.date} at ${values.timeSlot})`,
-      [
-        { label: 'Service', value: values.service },
-        { label: 'Preferred Date', value: values.date },
-        { label: 'Time Slot', value: values.timeSlot },
-        { label: 'Name', value: values.name },
-        { label: 'Phone', value: values.phone },
-        { label: 'Email', value: values.email },
-        { label: 'Notes', value: values.notes || 'None' },
-      ]
+      subject,
+      fields,
+      serverRecord?.id
     );
     setConfirmedBookings((prev) => [
       {
@@ -78,21 +88,21 @@ export function AppointmentsPage({ initialService, onSubmitted }: AppointmentsPa
   };
 
   return (
-    <div className="pt-28 pb-20 sm:pt-36 sm:pb-28">
+    <div className="pt-24 pb-16 sm:pt-28 sm:pb-24 lg:pt-36 lg:pb-28">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
         {/* Header */}
-        <div className="max-w-3xl">
+        <Reveal className="max-w-3xl">
           <p className="font-mono-tech text-[11px] text-[#D46200] dark:text-[#EE7104] mb-4">
-            [ STUDIO CONSULTATION SCHEDULER ]
+            STUDIO CONSULTATION SCHEDULER
           </p>
-          <h1 className="font-display text-4xl sm:text-6xl font-extrabold tracking-tight text-[#0A0A0A] dark:text-white leading-[0.98] text-balance">
+          <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#0A0A0A] dark:text-white leading-[0.98] text-balance">
             Book a focused strategy{' '}
             <span className="font-editorial font-normal text-[#EE7104]">appointment.</span>
           </h1>
           <p className="mt-5 text-base sm:text-lg leading-relaxed text-[#52525B] dark:text-[#9CA3AF]">
             Reserve a 1-on-1 discovery or Free Demo session with Grafino Studio in three quick steps.
           </p>
-        </div>
+        </Reveal>
 
         {/* Step Indicator */}
         <div className="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-3 border-y border-[#E5E7EB] dark:border-[#262626] py-5">
@@ -125,7 +135,7 @@ export function AppointmentsPage({ initialService, onSubmitted }: AppointmentsPa
 
         {/* Main 2-Column Booking Layout */}
         <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-8 rounded-2xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] p-6 sm:p-10">
+          <div className="lg:col-span-8 rounded-2xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] p-5 sm:p-8 lg:p-10">
             {step === 1 && (
               <div>
                 <h2 className="font-display text-2xl font-bold text-[#0A0A0A] dark:text-white">
@@ -161,7 +171,7 @@ export function AppointmentsPage({ initialService, onSubmitted }: AppointmentsPa
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#EE7104] px-7 py-3 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] transition-colors cursor-pointer"
+                    className="inline-flex w-full sm:w-auto min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#EE7104] px-7 py-3 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] hover:scale-[1.03] hover:shadow-[0_0_24px_rgba(238,113,4,0.45)] transition-all duration-200 cursor-pointer"
                   >
                     <span>CONTINUE TO DATE &amp; TIME</span>
                     <ArrowRight className="h-4 w-4" />
@@ -238,11 +248,11 @@ export function AppointmentsPage({ initialService, onSubmitted }: AppointmentsPa
                   </div>
                 </div>
 
-                <div className="mt-8 flex items-center justify-between gap-4">
+                <div className="mt-8 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-[#E5E7EB] dark:border-[#262626] px-5 py-2.5 font-mono-tech text-xs text-[#0A0A0A] dark:text-white hover:border-[#EE7104] cursor-pointer"
+                    className="inline-flex w-full sm:w-auto min-h-[48px] items-center justify-center gap-2 rounded-full border border-[#E5E7EB] dark:border-[#262626] px-5 py-2.5 font-mono-tech text-xs text-[#0A0A0A] dark:text-white hover:border-[#EE7104] cursor-pointer"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     <span>BACK</span>
@@ -250,7 +260,7 @@ export function AppointmentsPage({ initialService, onSubmitted }: AppointmentsPa
                   <button
                     type="button"
                     onClick={() => setStep(3)}
-                    className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#EE7104] px-7 py-3 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] cursor-pointer"
+                    className="inline-flex w-full sm:w-auto min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#EE7104] px-7 py-3 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] hover:scale-[1.03] hover:shadow-[0_0_24px_rgba(238,113,4,0.45)] transition-all duration-200 cursor-pointer"
                   >
                     <span>CONTINUE TO CONFIRM</span>
                     <ArrowRight className="h-4 w-4" />
@@ -285,7 +295,7 @@ export function AppointmentsPage({ initialService, onSubmitted }: AppointmentsPa
                       value={values.name}
                       onChange={(e) => setValues({ ...values, name: e.target.value })}
                       placeholder="Your name"
-                      className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                      className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                     />
                     {errors.name && <p className="mt-1 text-xs text-red-500">{errors.name}</p>}
                   </div>
@@ -304,7 +314,7 @@ export function AppointmentsPage({ initialService, onSubmitted }: AppointmentsPa
                       value={values.phone}
                       onChange={(e) => setValues({ ...values, phone: e.target.value })}
                       placeholder="+92-3XX-XXXXXXX"
-                      className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                      className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                     />
                     {errors.phone && <p className="mt-1 text-xs text-red-500">{errors.phone}</p>}
                   </div>
@@ -324,7 +334,7 @@ export function AppointmentsPage({ initialService, onSubmitted }: AppointmentsPa
                     value={values.email}
                     onChange={(e) => setValues({ ...values, email: e.target.value })}
                     placeholder="you@example.com"
-                    className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                    className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-2.5 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                   />
                   {errors.email && <p className="mt-1 text-xs text-red-500">{errors.email}</p>}
                 </div>
@@ -342,22 +352,22 @@ export function AppointmentsPage({ initialService, onSubmitted }: AppointmentsPa
                     value={values.notes}
                     onChange={(e) => setValues({ ...values, notes: e.target.value })}
                     placeholder="Share links, scope, or questions you want covered during the call..."
-                    className="w-full rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-3 text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
+                    className="w-full rounded-xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FAFAFA] dark:bg-[#161616] px-4 py-3 text-base sm:text-sm text-[#0A0A0A] dark:text-white focus:border-[#EE7104] focus:outline-none"
                   />
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 pt-2">
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-[#E5E7EB] dark:border-[#262626] px-5 py-2.5 font-mono-tech text-xs text-[#0A0A0A] dark:text-white hover:border-[#EE7104] cursor-pointer"
+                    className="inline-flex w-full sm:w-auto min-h-[48px] items-center justify-center gap-2 rounded-full border border-[#E5E7EB] dark:border-[#262626] px-5 py-2.5 font-mono-tech text-xs text-[#0A0A0A] dark:text-white hover:border-[#EE7104] cursor-pointer"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     <span>BACK</span>
                   </button>
                   <button
                     type="submit"
-                    className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#EE7104] px-8 py-3 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] cursor-pointer"
+                    className="inline-flex w-full sm:w-auto min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#EE7104] px-8 py-3 font-mono-tech text-xs font-semibold text-white hover:bg-[#d86502] hover:scale-[1.03] hover:shadow-[0_0_26px_rgba(238,113,4,0.45)] transition-all duration-200 cursor-pointer"
                   >
                     <span>CONFIRM APPOINTMENT</span>
                     <Check className="h-4 w-4" />
@@ -368,9 +378,9 @@ export function AppointmentsPage({ initialService, onSubmitted }: AppointmentsPa
           </div>
 
           {/* Right Live Booking Summary Card */}
-          <aside className="lg:col-span-4 rounded-2xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] p-6 sm:p-8 tint-orange-top">
+          <aside className="lg:col-span-4 rounded-2xl border border-[#E5E7EB] dark:border-[#262626] bg-[#FFFFFF] dark:bg-[#111111] p-5 sm:p-8 tint-orange-top">
             <p className="font-mono-tech text-[10px] text-[#D46200] dark:text-[#EE7104]">
-              [ LIVE BOOKING SUMMARY ]
+              LIVE BOOKING SUMMARY
             </p>
             <h3 className="mt-2 font-display text-xl font-bold text-[#0A0A0A] dark:text-white">
               Consultation Slot
